@@ -6,15 +6,26 @@ rm(list=ls())
 library(gtrendsR)
 library(tidyr)
 
+#'@param hakusana the keyword for 
+#'@return A data frame with date and hits
 # query for google search results
 simple_search <- function(hakusana) {
-  intermediate <- gtrends(
-    keyword = hakusana,
-    geo = 'FI',
-    time = 'all',
-    gprop = 'web'
-  )
-  return(intermediate$interest_over_time)
+  tryCatch({
+    intermediate <- gtrends(
+      keyword = hakusana,
+      geo = 'FI',
+      time = 'all',
+      gprop = 'web'
+    )
+    if(is.null(intermediate$interest_over_time)) {
+      warning(paste('No data returned for: ', hakusana))
+      return (NULL)
+    }
+    return(intermediate$interest_over_time)
+  }, error = function(e) {
+    warning(paste('Error fetching data for: ', hakusana, ':', e$message))
+    return(NULL)
+  })
 }
 
 # fetch data
