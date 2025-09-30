@@ -2,5 +2,6 @@
 install.packages(c(
   'gtrendsR',
   'tidyr',
-  'dplyr'),
+  'dplyr',
+  'plumber'),
   repos = "http://cran.us.r-project.org")
