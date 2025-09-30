@@ -1,0 +1,65 @@
+# .github/workflows/ci.yml
+
+name: R Data Pipeline CI/CD
+
+on:
+  # Run automatically every day at 00:00 UTC
+  schedule:
+    - cron: '0 0 * * *'
+  # Allow manual runs from the GitHub Actions tab
+  workflow_dispatch:
+  # Also run on push to the main branch
+  push:
+    branches:
+      - main
+
+jobs:
+  run_pipeline:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          # Required to allow the workflow to push changes back
+          fetch-depth: 0
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and Run Docker Container
+        run: |
+          # 1. Build the Docker image
+          docker build -t gtrends-pipeline -f docker/Dockerfile .
+
+          # 2. Run the container, mounting the local 'output' directory
+          docker run \
+            -v ${{ github.workspace }}/output:/app/output \
+            gtrends-pipeline
+
+      - name: Check for new output files
+        id: check_output
+        run: |
+          if [ -d "output" ] && [ "$(ls -A output)" ]; then
+             echo "files_exist=true" >> $GITHUB_OUTPUT
+          else
+             echo "files_exist=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Commit and Push new data
+        if: steps.check_output.outputs.files_exist == 'true'
+        run: |
+          # Configure Git for the automatic commit
+          git config --global user.name 'GitHub Actions Bot'
+          git config --global user.email 'github-actions[bot]@users.noreply.github.com'
+
+          # Add the new or updated files
+          git add output
+
+          # Check if there are any changes to commit
+          if ! git diff --cached --exit-code; then
+            git commit -m "CI/CD: New Gtrends data fetched for $(date +%Y-%m-%d)"
+            git push
+          else
+            echo "No new data to commit."
+          fi
